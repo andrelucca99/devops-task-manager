@@ -181,6 +181,65 @@ docker compose down -v
 
 Esse comando apaga o volume do banco de dados.
 
+## Nginx — Reverse Proxy
+
+O projeto utiliza o Nginx como Reverse Proxy para receber as requisições HTTP e encaminhá-las para a API Node.js.
+
+### Arquitetura
+
+```text
+Cliente
+   |
+   v
+Nginx (porta 80)
+   |
+   v
+API Node.js (porta 3000)
+   |
+   v
+PostgreSQL (porta 5432)
+```
+
+### Configuração
+
+O Nginx é executado em um container Docker próprio e utiliza o arquivo `infrastructure/nginx/nginx.conf` para configurar o encaminhamento das requisições.
+
+A configuração utiliza:
+
+- Porta 80 para receber requisições HTTP.
+- `proxy_pass` para encaminhar as requisições ao serviço `api`.
+- Cabeçalhos HTTP para preservar informações da requisição original.
+
+### Acessar a aplicação
+
+Com os containers em execução, a API pode ser acessada através do Nginx:
+
+```text
+http://localhost/
+```
+
+### Testar o Reverse Proxy
+
+Rota principal:
+
+```bash
+curl http://localhost/
+```
+
+Health check:
+
+```bash
+curl http://localhost/health
+```
+
+Listagem de tarefas:
+
+```bash
+curl http://localhost/tasks
+```
+
+Todas as requisições são recebidas pelo Nginx na porta 80 e encaminhadas internamente para a API Node.js na porta 3000.
+
 ## Objetivo educacional
 
 Este projeto tem finalidade educacional e busca desenvolver conhecimentos práticos em DevOps, infraestrutura, automação, cloud computing e observabilidade.
