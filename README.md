@@ -97,9 +97,89 @@ O projeto será desenvolvido em etapas, com atividades, critérios de aceite e d
 
 Cada etapa será validada antes do início da seguinte.
 
-## Status
+## Como executar o projeto com Docker
 
-**Em desenvolvimento — Sprint 01: Preparação do ambiente.**
+### Pré-requisitos
+
+- Docker Engine
+- Docker Compose v2
+
+### 1. Clonar o repositório
+
+```bash
+git clone https://github.com/andrelucca99/devops-task-manager.git
+cd devops-task-manager
+```
+
+### 2. Construir e iniciar os containers
+
+```bash
+docker compose up -d --build
+```
+
+Esse comando constrói a imagem da API e inicia os serviços da aplicação e do PostgreSQL.
+
+### 3. Verificar os containers
+
+```bash
+docker compose ps
+```
+
+Os serviços devem apresentar os seguintes estados:
+- API: `Up`
+- PostgreSQL: `Up (healthy)`
+
+### 4. Acessar a API
+
+A API estará disponível em:
+
+```text
+http://localhost:3000
+```
+
+Verificar o funcionamento:
+
+```bash
+curl http://localhost:3000/
+```
+
+Verificar a conexão com o banco de dados:
+
+```bash
+curl http://localhost:3000/health
+```
+
+### 5. Executar os testes automatizados
+
+```bash
+cd app
+npm install
+npm test
+```
+
+### 6. Encerrar os containers
+
+```bash
+docker compose down
+```
+
+Para iniciar novamente:
+
+```bash
+docker compose up -d
+```
+
+### Persistência dos dados
+
+O PostgreSQL utiliza um volume Docker nomeado (`postgres_data`) para persistir os dados, mesmo quando os containers são reiniciados ou removidos com `docker compose down`.
+
+**Atenção:** para remover também os dados persistidos, seria necessário executar:
+
+```bash
+docker compose down -v
+```
+
+Esse comando apaga o volume do banco de dados.
 
 ## Objetivo educacional
 
