@@ -14,6 +14,28 @@ jobs:
     name: Run API Tests
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: devops
+          POSTGRES_PASSWORD: devops123
+          POSTGRES_DB: task_manager
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devops -d task_manager"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: devops
+      DB_PASSWORD: devops123
+      DB_NAME: task_manager
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,6 +50,23 @@ jobs:
       - name: Install dependencies
         working-directory: app
         run: npm ci
+
+      - name: Initialize database schema
+        working-directory: app
+        run: |
+          node -e "
+            const fs = require('fs');
+            const { Pool } = require('pg');
+            const pool = new Pool();
+
+            pool.query(fs.readFileSync('src/database/schema.sql', 'utf8'))
+              .then(() => pool.end())
+              .catch(async error => {
+                console.error(error);
+                await pool.end();
+                process.exit(1);
+              });
+          "
 
       - name: Run automated tests
         working-directory: app
