@@ -17,12 +17,13 @@ O projeto está sendo desenvolvido em etapas, começando pela preparação do am
 - Orquestrar serviços com Docker Compose.
 - Configurar um servidor Linux.
 - Implementar proxy reverso com Nginx.
-- Automatizar testes e deploy utilizando GitHub Actions.
+- Automatizar testes e publicação de imagens utilizando GitHub Actions.
+- Publicar imagens Docker no Docker Hub.
 - Provisionar infraestrutura utilizando Terraform.
 - Hospedar a aplicação na AWS.
 - Implementar monitoramento com Prometheus e Grafana.
 
-## Tecnologias planejadas
+## Tecnologias
 
 | Tecnologia | Finalidade |
 |---|---|
@@ -51,7 +52,9 @@ devops-task-manager/
 │   │   ├── controllers/
 │   │   ├── services/
 │   │   └── database/
-│   └── tests/
+│   ├── tests/
+│   ├── Dockerfile
+│   └── package.json
 │
 ├── infrastructure/
 │   ├── docker/
@@ -63,41 +66,38 @@ devops-task-manager/
 │
 ├── .github/
 │   └── workflows/
+│       └── ci.yml
 │
+├── docker-compose.yml
+├── .dockerignore
 ├── .gitignore
 ├── LICENSE
 └── README.md
 ```
 
-## Funcionalidades planejadas
+## Funcionalidades da API
 
-A aplicação permitirá:
+A aplicação permite:
 
 - Cadastrar tarefas.
 - Listar tarefas cadastradas.
 - Atualizar o status de conclusão.
 - Excluir tarefas.
-- Verificar a saúde da API.
+- Verificar a saúde da API e a conexão com o banco de dados.
 
-## Infraestrutura planejada
+## Infraestrutura
 
-A arquitetura será construída gradualmente:
+A arquitetura está sendo construída gradualmente:
 
 1. Ambiente local com Docker e Docker Compose.
 2. Servidor Linux com Nginx.
-3. Pipeline CI/CD com GitHub Actions.
-4. Publicação de imagens no Docker Hub.
+3. Pipeline CI com GitHub Actions.
+4. Build e publicação de imagens no Docker Hub.
 5. Hospedagem na AWS.
 6. Provisionamento com Terraform.
 7. Monitoramento com Prometheus e Grafana.
 
-## Desenvolvimento
-
-O projeto será desenvolvido em etapas, com atividades, critérios de aceite e documentação técnica.
-
-Cada etapa será validada antes do início da seguinte.
-
-## Como executar o projeto com Docker
+## Como executar o projeto com Docker Compose
 
 ### Pré-requisitos
 
@@ -126,30 +126,32 @@ docker compose ps
 ```
 
 Os serviços devem apresentar os seguintes estados:
+
 - API: `Up`
 - PostgreSQL: `Up (healthy)`
+- Nginx: `Up`
 
 ### 4. Acessar a API
 
-A API estará disponível em:
+A aplicação estará disponível através do Nginx:
 
 ```text
-http://localhost:3000
+http://localhost/
 ```
 
 Verificar o funcionamento:
 
 ```bash
-curl http://localhost:3000/
+curl http://localhost/
 ```
 
 Verificar a conexão com o banco de dados:
 
 ```bash
-curl http://localhost:3000/health
+curl http://localhost/health
 ```
 
-### 5. Executar os testes automatizados
+### 5. Executar os testes automatizados localmente
 
 ```bash
 cd app
@@ -239,6 +241,114 @@ curl http://localhost/tasks
 ```
 
 Todas as requisições são recebidas pelo Nginx na porta 80 e encaminhadas internamente para a API Node.js na porta 3000.
+
+## CI/CD — GitHub Actions
+
+O projeto utiliza GitHub Actions para automatizar a validação do código e a publicação das imagens Docker.
+
+O workflow está localizado em:
+
+```text
+.github/workflows/ci.yml
+```
+
+O pipeline é acionado automaticamente em:
+
+- Push na branch `main`.
+- Pull Requests direcionados à branch `main`.
+
+### Pipeline de integração contínua (CI)
+
+O job `test` executa as seguintes etapas:
+
+1. Checkout do repositório.
+2. Configuração do Node.js 26.
+3. Inicialização de um serviço PostgreSQL 16.
+4. Instalação das dependências com `npm ci`.
+5. Inicialização do schema do banco de dados.
+6. Execução dos testes automatizados com `npm test`.
+
+O PostgreSQL é disponibilizado como um serviço durante a execução do workflow, permitindo que os testes de integração sejam executados em um ambiente independente do computador local.
+
+### Publicação de imagens Docker (CD)
+
+Após a aprovação do job de testes, o job `publish` realiza automaticamente:
+
+1. Checkout do código.
+2. Autenticação no Docker Hub.
+3. Build da imagem Docker utilizando `app/Dockerfile`.
+4. Publicação da imagem no Docker Hub.
+
+A publicação ocorre somente em eventos de push na branch `main`, e depende da conclusão bem-sucedida do job `test`.
+
+### GitHub Secrets
+
+Para autenticar no Docker Hub sem expor credenciais no código, foram configuradas as seguintes secrets no repositório:
+
+| Secret | Finalidade |
+|---|---|
+| `DOCKERHUB_USERNAME` | Usuário do Docker Hub |
+| `DOCKERHUB_TOKEN` | Access Token com permissão de leitura e escrita |
+
+As credenciais são acessadas pelo workflow através de `secrets`, sem armazenar os valores diretamente no arquivo YAML.
+
+### Docker Hub
+
+As imagens são publicadas no repositório:
+
+```text
+ragnaldor2d2/devops-task-manager-api
+```
+
+São geradas duas tags a cada publicação:
+
+| Tag | Finalidade |
+|---|---|
+| `latest` | Identifica a versão mais recente publicada |
+| Hash do commit | Identifica a versão específica do código utilizada no build |
+
+### Baixar a imagem publicada
+
+```bash
+docker pull ragnaldor2d2/devops-task-manager-api:latest
+```
+
+Para visualizar as imagens disponíveis localmente:
+
+```bash
+docker images
+```
+
+A imagem também pode ser executada individualmente para validar a inicialização da API:
+
+```bash
+docker run -d \
+  --name devops-api-test \
+  -p 3001:3000 \
+  ragnaldor2d2/devops-task-manager-api:latest
+```
+
+Teste a rota principal:
+
+```bash
+curl http://localhost:3001/
+```
+
+Resposta esperada:
+
+```json
+{
+  "message": "DevOps Task Manager API"
+}
+```
+
+Essa execução isolada valida a imagem e a inicialização da API. Para utilizar as funcionalidades que dependem do banco de dados, é necessário disponibilizar também o PostgreSQL e configurar a conexão.
+
+## Desenvolvimento
+
+O projeto será desenvolvido em etapas, com atividades, critérios de aceite e documentação técnica.
+
+Cada etapa será validada antes do início da seguinte.
 
 ## Objetivo educacional
 
